@@ -1,5 +1,5 @@
 // Deixa o app abrir sem internet. Busca sempre a versão nova primeiro e usa a cópia guardada se estiver offline.
-const CACHE = "bussola-v2";
+const CACHE = "bussola-v3";
 const ARQUIVOS = ["./", "index.html", "base.css", "styles.css", "app.js", "config.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS))); self.skipWaiting(); });
