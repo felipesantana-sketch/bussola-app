@@ -256,3 +256,8 @@ textarea.notes{width:100%;min-height:110px;border:1px solid var(--line);backgrou
 /* Compromissos do Google Agenda dentro do dia */
 .gev{display:block;font-size:12px;padding:5px 8px;border-radius:8px;border:1px dashed var(--line);color:var(--muted);text-decoration:none;overflow-wrap:anywhere;background:color-mix(in srgb,var(--surface) 50%,transparent)}
 a.gev:hover{color:var(--fg);border-color:var(--faint)}
+.gevrow{display:flex;gap:4px;align-items:stretch}
+.gevrow .gev{flex:1;min-width:0;font-family:inherit;text-align:left;cursor:pointer}
+.gevlink{display:flex;align-items:center;justify-content:center;flex:none;padding:0 7px;border-radius:8px;border:1px dashed var(--line);color:var(--muted)}
+.gevlink svg{width:14px;height:14px}
+button.gev:hover,.gevlink:hover{color:var(--fg);border-color:var(--faint)}

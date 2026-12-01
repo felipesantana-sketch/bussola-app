@@ -342,15 +342,18 @@ function renderWeek(){
   h+='</div></section>';
   // grade
   h+='<div class="daytabs">'+days.map((d,i)=>{const ds=ymd(d);return '<button data-sel="'+ds+'" aria-pressed="'+(ds===S.selDay)+'" class="'+(ds===today?"today":"")+'">'+DOW[i]+'<b>'+d.getDate()+'</b></button>'}).join("")+'</div>';
+  const freeG=freeGEvents();
   h+='<div class="weekscroll"><div class="week">';
   days.forEach((d,i)=>{
     const ds=ymd(d), trip=tripOn(ds);
     const ts=S.week.tasks.filter(t=>t.date===ds).sort((a,b)=>(b.foco-a.foco)||((a.time||"99")<(b.time||"99")?-1:1));
-    const gev=(S.gevents||[]).filter(e=>e.date===ds);
+    const gev=freeG.filter(e=>e.date===ds);
     const mins=ts.reduce((a,t)=>a+(+t.dur||0),0)+gev.reduce((a,e)=>a+(e.mins||0),0);
     h+='<div class="day'+(ds===today?" today":"")+(trip?" trip":"")+(ds===S.selDay?" sel":"")+'"><div class="dayhead"><span class="dn">'+DOWL[i]+'</span><span class="dd">'+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'</span></div>';
     h+='<div class="row" style="justify-content:space-between">'+(trip?'<span class="tripchip">Em viagem</span>':'<span></span>')+'<span class="load'+(mins>600?" over":"")+'">'+(mins?Math.floor(mins/60)+"h"+pad(mins%60)+" planejadas":"livre")+'</span></div>';
-    gev.forEach(e=>{ const lbl='<span class="mono">'+(e.time?esc(e.time)+"–"+esc(e.endTime):"Dia todo")+'</span> '+esc(e.title); h+=e.link?'<a class="gev" href="'+esc(e.link)+'" target="_blank" rel="noopener" title="Compromisso do Google Agenda">'+lbl+'</a>':'<div class="gev">'+lbl+'</div>'; });
+    gev.forEach(e=>{ const lbl='<span class="mono">'+(e.time?esc(e.time)+"–"+esc(e.endTime):"Dia todo")+'</span> '+esc(e.title);
+      h+='<div class="gevrow"><button type="button" class="gev" data-gev="'+esc(e.id)+'" title="Compromisso do Google Agenda. Toque para personalizar como tarefa.">'+lbl+'</button>'+
+         (e.link?'<a class="gevlink" href="'+esc(e.link)+'" target="_blank" rel="noopener" title="Abrir no Google Agenda" aria-label="Abrir no Google Agenda">'+ICON.cal+'</a>':"")+'</div>'; });
     ts.forEach(t=>{
       const chain=chainFor(t), m=t.metaId?wmeta(t.metaId):null;
       h+='<div class="task'+(t.done?" done":"")+(t.foco?" foco":"")+'" style="--rc:'+rc(t.roleId)+'" data-task="'+t.id+'"><div class="l1"><input type="checkbox" data-done="'+t.id+'"'+(t.done?" checked":"")+' aria-label="Concluir"><span class="tt">'+esc(t.title)+'</span></div><div class="meta">';
@@ -383,7 +386,7 @@ function openTask(t,isNew){
   t=clone(t); t.subs=t.subs||[];
   const metas=S.week.metas, gl=(S.plan.goals||[]);
   const days=weekDates();
-  const html='<h2>'+(isNew?"Nova tarefa":"Editar tarefa")+'</h2>'+
+  const html='<h2>'+(isNew?(t.gevId?"Personalizar compromisso":"Nova tarefa"):"Editar tarefa")+'</h2>'+
    '<div class="field"><label for="t-title">Tarefa</label><input id="t-title" value="'+esc(t.title)+'" placeholder="Ex.: Entregar orçamento de caixa FCC"></div>'+
    '<div class="grid3"><div class="field"><label for="t-date">Dia</label><select id="t-date">'+days.map((d,i)=>'<option value="'+ymd(d)+'"'+(ymd(d)===t.date?" selected":"")+'>'+DOW[i]+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'</option>').join("")+'</select></div>'+
    '<div class="field"><label for="t-time">Horário</label><input id="t-time" type="time" value="'+esc(t.time)+'"></div>'+
@@ -397,14 +400,15 @@ function openTask(t,isNew){
    '<label class="chk"><input type="checkbox" id="t-foco"'+(t.foco?" checked":"")+'><span>Esta é a Única Coisa do dia</span></label>'+
    '<div class="field"><label>Subtarefas</label><div class="subs" id="t-subs"></div><form class="addline" id="t-addsub"><input id="t-subin" placeholder="Nova subtarefa"><button class="btn sm" type="submit">+</button></form></div>'+
    (t.recId?'<p class="small muted" style="margin:0">Esta tarefa vem de uma rotina. Para mudar todas as semanas, edite em Rotinas.</p>':"")+
-   '<div class="actions"><div class="row">'+(isNew?"":'<span id="t-delwrap"><button class="btn ghost" id="t-del" type="button">Excluir</button></span>')+'<a class="btn sm" id="t-gcal" target="_blank" rel="noopener">'+ICON.cal+' Google Agenda</a></div><div class="row"><button class="btn" id="t-cancel" type="button">Cancelar</button><button class="btn primary" id="t-save" type="button">Salvar</button></div></div>';
+   (t.gevId?'<p class="small muted" style="margin:0">Este compromisso veio do Google Agenda. A Bússola não mexe no evento original: ela cria uma tarefa ligada a ele, com papel, meta e quadrante seus. Se você excluir a tarefa, o compromisso volta a aparecer como evento.</p>':"")+
+   '<div class="actions"><div class="row">'+(isNew?"":'<span id="t-delwrap"><button class="btn ghost" id="t-del" type="button">Excluir</button></span>')+(t.gevId?(t.gevLink?'<a class="btn sm" href="'+esc(t.gevLink)+'" target="_blank" rel="noopener">'+ICON.cal+' Ver no Google Agenda</a>':""):'<a class="btn sm" id="t-gcal" target="_blank" rel="noopener">'+ICON.cal+' Google Agenda</a>')+'</div><div class="row"><button class="btn" id="t-cancel" type="button">Cancelar</button><button class="btn primary" id="t-save" type="button">Salvar</button></div></div>';
   openSheet(html,sh=>{
     const read=()=>{ t.title=$("#t-title").value.trim(); t.date=$("#t-date").value; t.time=$("#t-time").value; t.dur=+$("#t-dur").value||30; t.roleId=$("#t-role").value; t.q=+$("#t-q").value; t.foco=$("#t-foco").checked;
       const mv=$("#t-meta").value; t.metaId=mv.startsWith("m:")?mv.slice(2):""; t.goalId=mv.startsWith("g:")?mv.slice(2):(t.metaId?"":t.goalId&&!mv?"":t.goalId);
       if(!mv){t.metaId="";t.goalId="";}
       if(t.metaId&&!t.roleId){ t.roleId=wmeta(t.metaId)?.roleId||""; }
       if(t.goalId&&!t.roleId){ t.roleId=goal(t.goalId)?.roleId||""; }
-      $("#t-gcal").href=gcalTask(t.title?t:Object.assign({},t,{title:"Tarefa"})); };
+      const gb=$("#t-gcal"); if(gb) gb.href=gcalTask(t.title?t:Object.assign({},t,{title:"Tarefa"})); };
     const drawSubs=()=>{ $("#t-subs").innerHTML=t.subs.map((s,i)=>'<label class="chk'+(s.d?" done":"")+'"><input type="checkbox" data-si="'+i+'"'+(s.d?" checked":"")+'><span>'+esc(s.t)+'</span><button class="icon-btn x" type="button" data-sd="'+i+'" aria-label="Remover subtarefa">'+ICON.x+'</button></label>').join(""); };
     drawSubs(); read();
     sh.addEventListener("input",read); sh.addEventListener("change",read);
@@ -553,7 +557,8 @@ function planSnapshot(){
   lines.push("\nÚNICA COISA DA SEMANA: "+(S.week.umaCoisa||"(não definida)"));
   const trips=(S.plan.viagens||[]).filter(v=>v.start<=ymd(days[6])&&v.end>=ymd(days[0]));
   lines.push("\nVIAGENS NESTA SEMANA: "+(trips.length?trips.map(v=>(v.place||"viagem")+" "+v.start+" a "+v.end).join("; "):"nenhuma"));
-  if((S.gevents||[]).length){ lines.push("\nCOMPROMISSOS QUE JÁ ESTÃO NO GOOGLE AGENDA (fixos, não mover, evite conflito):"); S.gevents.forEach(e=>lines.push("- "+e.date+" "+(e.time?e.time+"-"+e.endTime:"dia todo")+" "+e.title)); }
+  const freeG=freeGEvents();
+  if(freeG.length){ lines.push("\nCOMPROMISSOS QUE JÁ ESTÃO NO GOOGLE AGENDA (fixos, não mover, evite conflito):"); freeG.forEach(e=>lines.push("- "+e.date+" "+(e.time?e.time+"-"+e.endTime:"dia todo")+" "+e.title)); }
   lines.push("\nTAREFAS (id | data | hora | min | papel | quadrante | feita | título | meta ligada):");
   S.week.tasks.slice().sort((a,b)=>(a.date+(a.time||"99"))<(b.date+(b.time||"99"))?-1:1).forEach(t=>{ const c=chainFor(t); lines.push(t.id+" | "+t.date+" | "+(t.time||"-")+" | "+(+t.dur||30)+" | "+rname(t.roleId)+" | Q"+(+t.q||2)+" | "+(t.done?"sim":"não")+" | "+t.title+" | "+(c[0]||"-")); });
   return lines.join("\n");
@@ -748,6 +753,7 @@ async function syncCalendar(force){
   try{
     for(const id of (S.week.gcalTrash||[]).slice()){ try{ const r=await gFetch(CAL+"/events/"+encodeURIComponent(id),{method:"DELETE"}); if(r.ok||r.status===404||r.status===410){ S.week.gcalTrash=S.week.gcalTrash.filter(x=>x!==id); changed=true; } }catch(e){ fail++; } }
     for(const t of S.week.tasks){
+      if(t.gevId) continue; // ja existe no Google Agenda: nao criar outro nem sobrescrever o original
       if(!t.time){ if(t.gcalId){ try{ await gFetch(CAL+"/events/"+encodeURIComponent(t.gcalId),{method:"DELETE"}); t.gcalId=""; t.gsig=""; changed=true; }catch(e){ fail++; } } continue; }
       const body=JSON.stringify(taskEvent(t)), sig=hash(body);
       if(t.gcalId&&t.gsig===sig&&!force) continue;
@@ -773,10 +779,19 @@ async function loadGoogleEvents(){
   if(!r.ok) return; const j=await r.json(); if(wk!==weekName()) return;
   S.gevents=(j.items||[]).filter(e=>e.status!=="cancelled"&&e.start&&!(e.extendedProperties&&e.extendedProperties.private&&e.extendedProperties.private.bussolaId)).map(e=>{
     const link=typeof e.htmlLink==="string"&&e.htmlLink.startsWith("https://")?e.htmlLink:"";
-    if(e.start.dateTime){ const s=new Date(e.start.dateTime), en=new Date((e.end&&e.end.dateTime)||e.start.dateTime); return {title:e.summary||"(sem título)",date:ymd(s),time:pad(s.getHours())+":"+pad(s.getMinutes()),endTime:pad(en.getHours())+":"+pad(en.getMinutes()),mins:Math.max(0,Math.round((en-s)/60000)),link}; }
-    return {title:e.summary||"(sem título)",date:e.start.date,time:"",endTime:"",mins:0,link};
+    if(e.start.dateTime){ const s=new Date(e.start.dateTime), en=new Date((e.end&&e.end.dateTime)||e.start.dateTime); return {id:e.id,title:e.summary||"(sem título)",date:ymd(s),time:pad(s.getHours())+":"+pad(s.getMinutes()),endTime:pad(en.getHours())+":"+pad(en.getMinutes()),mins:Math.max(0,Math.round((en-s)/60000)),link}; }
+    return {id:e.id,title:e.summary||"(sem título)",date:e.start.date,time:"",endTime:"",mins:0,link};
   });
   render();
+}
+/* Compromissos do Google que ainda nao viraram tarefa da Bussola.
+   Ao personalizar um evento nasce uma tarefa com t.gevId = id do evento,
+   e o evento deixa de aparecer sozinho para nao duplicar na semana. */
+function adoptedGIds(){ return new Set(((S.week&&S.week.tasks)||[]).filter(t=>t.gevId).map(t=>t.gevId)); }
+function freeGEvents(){ const a=adoptedGIds(); return (S.gevents||[]).filter(e=>!a.has(e.id)); }
+function adoptGEvent(id){
+  const e=(S.gevents||[]).find(x=>x.id===id); if(!e) return;
+  openTask({id:uid(),title:e.title,date:e.date,time:e.time||"",dur:e.mins||30,roleId:"",goalId:"",metaId:"",q:3,kind:"comum",done:false,subs:[],foco:false,gevId:e.id,gevLink:e.link||""},true);
 }
 function parseLoose(t){
   try{ return JSON.parse(t); }catch(e){}
@@ -851,9 +866,10 @@ V.addEventListener("click",e=>{
     if(k==="install"){ if(S.installEvt){ S.installEvt.prompt(); S.installEvt=null; } return; }
     if(k==="backup"){ if(S.downloads) S.downloads.save({filename:"bussola-backup-"+TODAY()+".json",data:new Blob([JSON.stringify(snapshotLocal())],{type:"application/json"})}).catch(()=>{}); return; }
   }
-  const b=e.target.closest("button,[data-task]"); if(!b) return;
+  const b=e.target.closest("button,[data-task],[data-gev]"); if(!b) return;
   const d=b.dataset;
   if(d.schedule){ const m=wmeta(d.schedule); if(!m) return; const dl=weekDates().map(ymd), today=TODAY(); const ds=S.selDay&&S.selDay>=today?S.selDay:(dl.includes(today)?today:dl[0]); return openTask({id:uid(),title:m.title,date:ds,time:"08:00",dur:90,roleId:m.roleId,goalId:"",metaId:m.id,q:2,kind:"pedra",done:false,subs:[],foco:false},true); }
+  if(d.gev){ return adoptGEvent(d.gev); }
   if(d.newtask){ return openTask({id:uid(),title:"",date:d.newtask,time:"",dur:30,roleId:"",goalId:"",metaId:"",q:2,kind:"comum",done:false,subs:[],foco:false},true); }
   if(d.task && !e.target.matches("input")){ const t=S.week.tasks.find(x=>x.id===d.task); if(t) openTask(t,false); return; }
   if(d.sel){ S.selDay=d.sel; render(); return; }

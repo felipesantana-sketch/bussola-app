@@ -25,6 +25,7 @@ Sem build e sem dependências. Arquivos estáticos:
     - `syncNow()`, `drivePull()` e `drivePush()` sincronizam o arquivo `bussola.json` na appDataFolder; vale o `ts` mais recente.
     - `syncCalendar()` cria ou atualiza eventos das tarefas com horário (`t.gcalId`, `t.gsig`), com lembrete de 10 min e cor por papel.
     - `loadGoogleEvents()` mostra os compromissos da semana.
+    - Personalizar um compromisso: `adoptGEvent(id)` abre o editor e cria uma tarefa com `gevId` (id do evento). `freeGEvents()` esconde da grade o evento já adotado, e `syncCalendar()` pula tarefas com `gevId`, para não duplicar nem sobrescrever o evento original do usuário. Excluir a tarefa devolve o compromisso à grade.
   - Assistente: `makeApiSample(chave)` chama a API da Anthropic direto do navegador (chave guardada só no aparelho) e devolve `{json()}`. `runAI()` e `suggestGoals()` montam os prompts com `AI_RULES` e `planSnapshot()`.
   - O mesmo `app.js` também roda como artefato no claude.ai. `STANDALONE=false` quando existe `window.claude`. Mantenha os dois caminhos funcionando.
 - `styles.css`: tokens de cor em `:root`, com tema escuro via `prefers-color-scheme` e `[data-theme]`.
@@ -33,7 +34,7 @@ Sem build e sem dependências. Arquivos estáticos:
 
 ## Modelo de dados
 - `plano`: `{roles[{id,name,color}], goals[{id,roleId,title,level:"ano"|"mes",period:"2026"|"2026-12",parentId,done}], recorrentes[{id,title,roleId,goalId,days[1-7],time,dur,q,travel,travelTitle,travelDur}], viagens[{id,place,start,end}], sonhos[{id,src,legenda,roleId}]}`
-- `sem-AAAA-Www`: `{metas[{id,roleId,title,parentId,done}], tasks[{id,title,date,time,dur,roleId,goalId,metaId,q,recId,done,subs[{t,d}],foco,viagem,gcalId,gsig}], umaCoisa, revisao, gen, skipped[], gcalTrash[]}`
+- `sem-AAAA-Www`: `{metas[{id,roleId,title,parentId,done}], tasks[{id,title,date,time,dur,roleId,goalId,metaId,q,recId,done,subs[{t,d}],foco,viagem,gcalId,gsig,gevId,gevLink}], umaCoisa, revisao, gen, skipped[], gcalTrash[]}`
 
 ## Rodar
 `python3 -m http.server 5173` e abrir http://localhost:5173. O OAuth do Google exige que a origem esteja autorizada no Google Cloud (ver README, passo 3).
