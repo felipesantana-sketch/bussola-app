@@ -23,6 +23,7 @@ const GENERIC_ROLES=["Profissional","Família","Saúde","Espiritual"];
 function roleUsed(id){ return (S.plan.goals||[]).some(g=>g.roleId===id)||(S.plan.recorrentes||[]).some(r=>r.roleId===id)||(S.week?.metas||[]).some(m=>m.roleId===id)||(S.week?.tasks||[]).some(t=>t.roleId===id); }
 const QL={1:"Urgente e importante",2:"Importante, não urgente",3:"Urgente, não importante",4:"Nem urgente nem importante"};
 const TODAY=()=>ymd(new Date());
+const APP_VER="v9";  // igual ao CACHE do sw.js, para dar para conferir qual versao esta aberta
 const STANDALONE=!(window.claude&&window.claude.use);
 const GCFG=()=>window.BUSSOLA_CONFIG||{};
 const lsGet=k=>{try{return localStorage.getItem("bussola:"+k)}catch(e){return null}};
@@ -367,7 +368,7 @@ function renderWeek(){
    '</select>'+
    '<button class="btn sm" data-act="wnext" aria-label="Próxima semana" title="Próxima semana">›</button>'+
    (curOff===0?'<button class="btn sm primary" data-act="wplannext" title="Abrir a semana que vem para planejar">Planejar a próxima</button>':'<button class="btn sm" data-act="wnow">Voltar para esta semana</button>')+
-   (movableTasks(S.week).length||(S.week.metas||[]).length?'<button class="btn sm" data-act="wmove" title="Levar este planejamento para outra semana">Mover esta semana…</button>':"")+
+   '<button class="btn sm" data-act="wmove" title="Levar este planejamento para outra semana">Mover esta semana…</button>'+
    '<button class="btn sm" data-act="regen" title="Adiciona as rotinas que ainda não estão nesta semana">Aplicar rotinas</button>'+
    (STANDALONE&&G.ready?'<button class="btn sm primary" data-act="'+(G.token?"g-cal":"g-connect")+'">'+ICON.cal+(G.token?" Enviar ao Google Agenda":" Conectar Google Agenda")+'</button>':"")+
    '<button class="btn sm" data-act="ics">'+ICON.cal+' Exportar semana</button></div></div>';
@@ -898,6 +899,7 @@ function renderSettings(){
   h+='</section>';
   h+='<section class="panel"><div class="panel-head"><h2>Assistente</h2><span class="small muted">'+(hasKey?"Chave salva":"Sem chave")+'</span></div><p class="small muted" style="margin:0 0 10px">O assistente usa a API da Anthropic com a sua chave (console.anthropic.com). Ela fica guardada só neste aparelho.</p><form class="addline" id="keyform"><input id="apikey" type="password" autocomplete="off" placeholder="'+(hasKey?"Trocar chave":"sk-ant-…")+'" aria-label="Chave da API da Anthropic"><button class="btn sm" type="submit">Salvar</button>'+(hasKey?'<button class="btn sm ghost" type="button" data-act="key-del">Remover</button>':"")+'</form></section>';
   h+='<section class="panel"><div class="panel-head"><h2>Instalar no celular</h2></div><p class="small muted" style="margin:0">Android, no Chrome: menu ⋮ e depois "Instalar app". iPhone, no Safari: botão Compartilhar e depois "Adicionar à Tela de Início".</p>'+(S.installEvt?'<button class="btn primary" data-act="install" style="margin-top:10px">Instalar agora</button>':"")+'</section>';
+  h+='<section class="panel"><div class="panel-head"><h2>Versão do app</h2></div><p class="small muted" style="margin:0 0 10px">Você está com a versão <b>'+APP_VER+'</b>. Se uma novidade não apareceu, busque a atualização: o app recarrega e baixa os arquivos novos.</p><div id="updwrap"><button class="btn" data-act="app-update">Buscar atualização</button></div></section>';
   h+='<section class="panel"><div class="panel-head"><h2>Backup</h2></div><p class="small muted" style="margin:0 0 10px">Um arquivo com tudo: papéis, metas, rotinas, viagens, semanas e o quadro dos sonhos.</p><div class="row"><button class="btn" data-act="backup">Baixar backup</button><label class="btn" for="restore">Restaurar backup</label><input type="file" id="restore" accept="application/json,.json" hidden></div></section>';
   return h;
 }
@@ -930,6 +932,11 @@ V.addEventListener("click",e=>{
     if(k==="g-out"){ try{ google.accounts.oauth2.revoke(G.token,()=>{}); }catch(e){} G.token=null; S.gevents=[]; lsDel("_google"); render(); toast("Google desconectado"); return; }
     if(k==="key-del"){ lsDel("_apikey"); S.sample=null; render(); toast("Chave removida"); return; }
     if(k==="install"){ if(S.installEvt){ S.installEvt.prompt(); S.installEvt=null; } return; }
+    if(k==="app-update"){ a.disabled=true; $("#updwrap").innerHTML='<span class="small muted">Buscando a versão nova…</span>';
+      (async()=>{ try{ if(navigator.serviceWorker){ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
+        try{ if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k2=>caches.delete(k2))); } }catch(e){}
+        location.replace(location.pathname+"?atualizar="+Date.now()); })();
+      return; }
     if(k==="backup"){ if(S.downloads) S.downloads.save({filename:"bussola-backup-"+TODAY()+".json",data:new Blob([JSON.stringify(snapshotLocal())],{type:"application/json"})}).catch(()=>{}); return; }
   }
   const b=e.target.closest("button,[data-task],[data-gev]"); if(!b) return;
