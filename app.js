@@ -119,6 +119,10 @@ const goal=id=>(S.plan?.goals||[]).find(g=>g.id===id);
 const wmeta=id=>(S.week?.metas||[]).find(m=>m.id===id);
 function tripOn(ds){ return (S.plan?.viagens||[]).find(v=>v.start<=ds && ds<=v.end); }
 function weekDates(){ return [0,1,2,3,4,5,6].map(i=>addDays(S.monday,i)); }
+/* Qual semana esta aberta, em relacao a semana de hoje: 0 = esta, 1 = a proxima. */
+function weekOffsetOf(m){ return Math.round((mondayOf(m)-mondayOf(new Date()))/6048e5); }
+function weekLabel(o){ return o===0?"Esta semana":o===1?"Próxima semana":o===-1?"Semana passada":o>0?("Daqui a "+o+" semanas"):("Há "+(-o)+" semanas"); }
+function gotoWeek(o){ S.monday=addDays(mondayOf(new Date()),7*o); S.selDay=null; subscribeWeek(); render(); }
 
 function genFor(week){
   const plan=S.plan; if(!plan) return 0; let n=0;
@@ -306,8 +310,16 @@ function renderWeek(){
   const st=weekStats();
   const trips=(S.plan.viagens||[]).filter(v=>v.start<=ymd(days[6])&&v.end>=ymd(days[0]));
   const yearGoals=(S.plan.goals||[]).filter(g=>g.level==="ano");
-  let h='<div class="top"><div><div class="eyebrow">Semana '+wk+' · '+fmtD(days[0])+' – '+fmtD(days[6])+'</div><h1>'+(ymd(days[0])<=today&&today<=ymd(days[6])?"Esta semana":"Planejamento semanal")+'</h1></div>'+
-   '<div class="row"><button class="btn sm" data-act="wprev" aria-label="Semana anterior">‹</button><button class="btn sm" data-act="wnow">Hoje</button><button class="btn sm" data-act="wnext" aria-label="Próxima semana">›</button>'+
+  const curOff=weekOffsetOf(S.monday);
+  const offs=[]; for(let o=-4;o<=8;o++) offs.push(o);
+  if(!offs.includes(curOff)){ offs.push(curOff); offs.sort((a,b)=>a-b); }
+  let h='<div class="top"><div><div class="eyebrow">Semana '+wk+' · '+fmtD(days[0])+' – '+fmtD(days[6])+'</div><h1>'+esc(weekLabel(curOff))+'</h1></div>'+
+   '<div class="row"><button class="btn sm" data-act="wprev" aria-label="Semana anterior" title="Semana anterior">‹</button>'+
+   '<select id="weekpick" class="weekpick" aria-label="Escolher a semana que você quer planejar">'+
+     offs.map(o=>{ const mo=addDays(mondayOf(new Date()),7*o); return '<option value="'+o+'"'+(o===curOff?" selected":"")+'>'+esc(weekLabel(o))+' · '+fmtD(mo)+' – '+fmtD(addDays(mo,6))+'</option>'; }).join("")+
+   '</select>'+
+   '<button class="btn sm" data-act="wnext" aria-label="Próxima semana" title="Próxima semana">›</button>'+
+   (curOff===0?'<button class="btn sm primary" data-act="wplannext" title="Abrir a semana que vem para planejar">Planejar a próxima</button>':'<button class="btn sm" data-act="wnow">Voltar para esta semana</button>')+
    '<button class="btn sm" data-act="regen" title="Adiciona as rotinas que ainda não estão nesta semana">Aplicar rotinas</button>'+
    (STANDALONE&&G.ready?'<button class="btn sm primary" data-act="'+(G.token?"g-cal":"g-connect")+'">'+ICON.cal+(G.token?" Enviar ao Google Agenda":" Conectar Google Agenda")+'</button>':"")+
    '<button class="btn sm" data-act="ics">'+ICON.cal+' Exportar semana</button></div></div>';
@@ -844,7 +856,7 @@ V.addEventListener("click",e=>{
   if(a){ const k=a.dataset.act;
     if(k==="seed"){ const {plan,wk}=notionTemplate(); S.plan=plan; savePlan(); S.week=Object.assign(S.week||EMPTY_WEEK(),{metas:wk.metas}); S.week.gen=false; S.week.tasks=S.week.tasks||[]; ensureGenerated(); saveWeek(); render(); toast("Seu plano foi carregado"); return; }
     if(k==="blank"){ S.plan=EMPTY_PLAN(); S.plan.roles=NOTION_ROLES.map(([name,color])=>({id:uid(),name,color})); savePlan(); render(); return; }
-    if(k==="wprev") return moveWeek(-1); if(k==="wnext") return moveWeek(1); if(k==="wnow") return moveWeek(0);
+    if(k==="wprev") return moveWeek(-1); if(k==="wnext") return moveWeek(1); if(k==="wnow") return moveWeek(0); if(k==="wplannext") return gotoWeek(1);
     if(k==="regen"){ const n=genFor(S.week); S.week.gen=true; saveWeek(); render(); toast(n?n+" rotina(s) adicionada(s)":"As rotinas já estão todas nesta semana"); return; }
     if(k==="ics"){ exportICS(); return; }
     if(k==="addrole") return openRole(null);
@@ -896,6 +908,7 @@ V.addEventListener("change",e=>{
   if(d.gdone){ const g=goal(d.gdone); if(g){ g.done=t.checked; savePlan(); render(); } return; }
   if(t.id==="autocal"){ lsSet("_autocal",t.checked?"1":"0"); if(t.checked) scheduleCal(); return; }
   if(t.id==="restore"){ const f=t.files&&t.files[0]; t.value=""; if(!f) return; f.text().then(txt=>{ const j=JSON.parse(txt); if(!j||typeof j.items!=="object") throw 0; j.ts=Date.now(); applyRemote(j); markLocalChange(); toast("Backup restaurado"); }).catch(()=>toast("Esse arquivo não é um backup da Bússola.")); return; }
+  if(t.id==="weekpick"){ gotoWeek(+t.value||0); return; }
   if(t.id==="umaCoisa"){ S.week.umaCoisa=t.value.trim(); saveWeek(); return; }
   if(t.id==="revisao"){ S.week.revisao=t.value; saveWeek(); return; }
 });
