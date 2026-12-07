@@ -354,10 +354,12 @@ function renderWeek(){
   });
   rocks+='</div></section>';
   // grade
-  h+='<div class="dayshead"><span class="eyebrow">Os sete dias</span><span class="small muted">Toque em "+ Tarefa" no dia para ir montando a semana.</span></div>';
-  h+='<div class="daytabs">'+days.map((d,i)=>{const ds=ymd(d);return '<button data-sel="'+ds+'" aria-pressed="'+(ds===S.selDay)+'" class="'+(ds===today?"today":"")+'">'+DOW[i]+'<b>'+d.getDate()+'</b></button>'}).join("")+'</div>';
+  const allDays=lsGet("_ui-daysall")!=="0";
+  h+='<div class="dayshead"><span class="eyebrow">Os sete dias</span><span class="small muted">Toque em "+ Tarefa" no dia para ir montando a semana.</span>'+
+     '<button class="btn sm ghost daysmode" data-act="days-toggle">'+(allDays?"Ver um dia por vez":"Ver a semana toda")+'</button></div>';
+  h+='<div class="daytabs'+(allDays?" off":"")+'">'+days.map((d,i)=>{const ds=ymd(d);return '<button data-sel="'+ds+'" aria-pressed="'+(ds===S.selDay)+'" class="'+(ds===today?"today":"")+'">'+DOW[i]+'<b>'+d.getDate()+'</b></button>'}).join("")+'</div>';
   const freeG=freeGEvents();
-  h+='<div class="weekscroll"><div class="week">';
+  h+='<div class="weekscroll"><div class="week'+(allDays?" allday":"")+'">';
   days.forEach((d,i)=>{
     const ds=ymd(d), trip=tripOn(ds);
     const ts=S.week.tasks.filter(t=>t.date===ds).sort((a,b)=>(b.foco-a.foco)||((a.time||"99")<(b.time||"99")?-1:1));
@@ -870,6 +872,7 @@ V.addEventListener("click",e=>{
     if(k==="reset0"){ render(); return; }
     if(k==="fixroles"){ S.plan.roles=(S.plan.roles||[]).filter(r=>!(GENERIC_ROLES.includes(r.name)&&!roleUsed(r.id))); NOTION_ROLES.forEach(([n,c])=>{ if(!S.plan.roles.some(r=>r.name===n)) S.plan.roles.push({id:uid(),name:n,color:c}); }); const ord=NOTION_ROLES.map(x=>x[0]); S.plan.roles.sort((a,b)=>{const i=ord.indexOf(a.name),j=ord.indexOf(b.name);return (i<0?99:i)-(j<0?99:j);}); savePlan(); render(); toast("Papéis do Notion aplicados"); return; }
     if(k==="reset2"){ a.disabled=true; return resetAll(); }
+    if(k==="days-toggle"){ lsSet("_ui-daysall",lsGet("_ui-daysall")==="0"?"1":"0"); render(); return; }
     if(k==="board-toggle"){ S.boardCollapsed=!S.boardCollapsed; lsSet("_ui-board",S.boardCollapsed?"1":"0"); render(); return; }
     if(k==="board-edit"){ if(S.plan) openBoard(); return; }
     if(k==="go-ajustes"){ S.view="ajustes"; try{location.hash="ajustes"}catch(_){} render(); return; }
