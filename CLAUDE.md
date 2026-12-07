@@ -28,6 +28,7 @@ Sem build e sem dependências. Arquivos estáticos:
     - Personalizar um compromisso: `adoptGEvent(id)` abre o editor e cria uma tarefa com `gevId` (id do evento). `freeGEvents()` esconde da grade o evento já adotado, e `syncCalendar()` pula tarefas com `gevId`, para não duplicar nem sobrescrever o evento original do usuário. Excluir a tarefa devolve o compromisso à grade.
   - Assistente: `makeApiSample(chave)` chama a API da Anthropic direto do navegador (chave guardada só no aparelho) e devolve `{json()}`. `runAI()` e `suggestGoals()` montam os prompts com `AI_RULES` e `planSnapshot()`.
   - O mesmo `app.js` também roda como artefato no claude.ai. `STANDALONE=false` quando existe `window.claude`. Mantenha os dois caminhos funcionando.
+  - Mover a semana: `openMoveWeek()` e `moveWeekTo(off)` levam as pedras grandes e as tarefas criadas pelo usuário para outra semana, somando a diferença de dias (o dia da semana é mantido). Ficam para trás as tarefas de rotina (`recId`), porque a semana de destino gera as dela, e os compromissos adotados do Google (`gevId`), presos à data real do evento. A semana de destino não é apagada: o conteúdo entra junto.
 - `styles.css`: tokens de cor em `:root`, com tema escuro via `prefers-color-scheme` e `[data-theme]`.
 - `sw.js`: service worker que busca a rede primeiro (app offline). **Aumente `CACHE` (`bussola-vN`) a cada publicação.**
 - `config.js`: `googleClientId` e os modelos da Anthropic.

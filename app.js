@@ -122,6 +122,53 @@ function weekDates(){ return [0,1,2,3,4,5,6].map(i=>addDays(S.monday,i)); }
 /* Qual semana esta aberta, em relacao a semana de hoje: 0 = esta, 1 = a proxima. */
 function weekOffsetOf(m){ return Math.round((mondayOf(m)-mondayOf(new Date()))/6048e5); }
 function weekLabel(o){ return o===0?"Esta semana":o===1?"Próxima semana":o===-1?"Semana passada":o>0?("Daqui a "+o+" semanas"):("Há "+(-o)+" semanas"); }
+async function readWeekData(name){
+  if(S.local) return readLocal(name)||EMPTY_WEEK();
+  try{ const snap=await docRef(name).get(); return snap.exists?clone(snap.data()):EMPTY_WEEK(); }catch(e){ return null; }
+}
+/* O que sai daqui ao mover a semana: as pedras grandes e as tarefas que o usuario
+   criou. Ficam para tras as tarefas de rotina (a semana de destino gera as dela)
+   e os compromissos vindos do Google, presos a data real do evento. */
+function movableTasks(w){ return ((w&&w.tasks)||[]).filter(t=>!t.recId&&!t.gevId); }
+async function moveWeekTo(off){
+  if(!S.week) return;
+  const srcName=weekName(), srcMonday=new Date(S.monday);
+  const dstMonday=addDays(mondayOf(new Date()),7*off), dstName="sem-"+isoWeek(dstMonday);
+  if(dstName===srcName) return;
+  const shift=Math.round((dstMonday-srcMonday)/864e5);
+  const src=clone(S.week), dst=await readWeekData(dstName);
+  if(!dst){ toast("Não foi possível abrir a semana de destino."); return; }
+  const move=movableTasks(src), keep=(src.tasks||[]).filter(t=>t.recId||t.gevId);
+  dst.metas=(dst.metas||[]).concat(src.metas||[]);
+  dst.tasks=(dst.tasks||[]).concat(move.map(t=>Object.assign(clone(t),{date:ymd(addDays(parse(t.date),shift))})));
+  const vistos={}; dst.tasks.forEach(t=>{ if(!t.foco) return; if(vistos[t.date]) t.foco=false; else vistos[t.date]=true; });
+  if(!dst.umaCoisa&&src.umaCoisa) dst.umaCoisa=src.umaCoisa;
+  persist(dstName,dst);
+  persist(srcName,Object.assign({},src,{metas:[],tasks:keep,umaCoisa:""}));
+  S.monday=dstMonday; S.selDay=null; subscribeWeek(); render();
+  toast(move.length+(move.length===1?" tarefa movida":" tarefas movidas")+((src.metas||[]).length?" e "+(src.metas||[]).length+" pedra(s) grande(s)":""));
+}
+function openMoveWeek(){
+  const curOff=weekOffsetOf(S.monday), move=movableTasks(S.week), keep=((S.week&&S.week.tasks)||[]).length-move.length;
+  const offs=[]; for(let o=-4;o<=8;o++) if(o!==curOff) offs.push(o);
+  const dflt=offs.includes(curOff+1)?curOff+1:offs[0];
+  openSheet('<h2>Mover esta semana</h2>'+
+   '<p class="small muted" style="margin:0">Leva as pedras grandes e as tarefas que você criou para outra semana, mantendo o dia: segunda vira segunda, terça vira terça.</p>'+
+   '<div class="field"><label for="mv-to">Mover para</label><select id="mv-to">'+
+     offs.map(o=>{ const mo=addDays(mondayOf(new Date()),7*o); return '<option value="'+o+'"'+(o===dflt?" selected":"")+'>'+esc(weekLabel(o))+' · '+fmtD(mo)+' – '+fmtD(addDays(mo,6))+'</option>'; }).join("")+
+   '</select></div>'+
+   '<p class="small muted" style="margin:0">Vão '+move.length+(move.length===1?" tarefa":" tarefas")+' e '+((S.week.metas||[]).length)+' pedra(s) grande(s).'+
+     (keep?' Ficam nesta semana '+keep+' tarefa(s) de rotina ou vindas do Google Agenda, que pertencem às datas delas.':"")+'</p>'+
+   '<p class="small muted" id="mv-info" style="margin:0"></p>'+
+   '<div class="actions"><span></span><div class="row"><button class="btn" type="button" id="mv-cancel">Cancelar</button><button class="btn primary" type="button" id="mv-go">Mover</button></div></div>',sh=>{
+    const info=async()=>{ const o=+$("#mv-to").value; const mo=addDays(mondayOf(new Date()),7*o); const d=await readWeekData("sem-"+isoWeek(mo));
+      const n=d?movableTasks(d).length+((d.metas||[]).length):0;
+      $("#mv-info").textContent=n?("Atenção: a semana de destino já tem "+n+" item(ns). Nada é apagado lá; o que você mover entra junto."):""; };
+    info(); $("#mv-to").addEventListener("change",info);
+    $("#mv-cancel").onclick=closeSheet;
+    $("#mv-go").onclick=()=>{ const o=+$("#mv-to").value; $("#mv-go").disabled=true; moveWeekTo(o).then(closeSheet).catch(()=>{ $("#mv-go").disabled=false; toast("Não foi possível mover."); }); };
+  });
+}
 function gotoWeek(o){ S.monday=addDays(mondayOf(new Date()),7*o); S.selDay=null; subscribeWeek(); render(); }
 
 function genFor(week){
@@ -320,6 +367,7 @@ function renderWeek(){
    '</select>'+
    '<button class="btn sm" data-act="wnext" aria-label="Próxima semana" title="Próxima semana">›</button>'+
    (curOff===0?'<button class="btn sm primary" data-act="wplannext" title="Abrir a semana que vem para planejar">Planejar a próxima</button>':'<button class="btn sm" data-act="wnow">Voltar para esta semana</button>')+
+   (movableTasks(S.week).length||(S.week.metas||[]).length?'<button class="btn sm" data-act="wmove" title="Levar este planejamento para outra semana">Mover esta semana…</button>':"")+
    '<button class="btn sm" data-act="regen" title="Adiciona as rotinas que ainda não estão nesta semana">Aplicar rotinas</button>'+
    (STANDALONE&&G.ready?'<button class="btn sm primary" data-act="'+(G.token?"g-cal":"g-connect")+'">'+ICON.cal+(G.token?" Enviar ao Google Agenda":" Conectar Google Agenda")+'</button>':"")+
    '<button class="btn sm" data-act="ics">'+ICON.cal+' Exportar semana</button></div></div>';
@@ -861,7 +909,7 @@ V.addEventListener("click",e=>{
   if(a){ const k=a.dataset.act;
     if(k==="seed"){ const {plan,wk}=notionTemplate(); S.plan=plan; savePlan(); S.week=Object.assign(S.week||EMPTY_WEEK(),{metas:wk.metas}); S.week.gen=false; S.week.tasks=S.week.tasks||[]; ensureGenerated(); saveWeek(); render(); toast("Seu plano foi carregado"); return; }
     if(k==="blank"){ S.plan=EMPTY_PLAN(); S.plan.roles=NOTION_ROLES.map(([name,color])=>({id:uid(),name,color})); savePlan(); render(); return; }
-    if(k==="wprev") return moveWeek(-1); if(k==="wnext") return moveWeek(1); if(k==="wnow") return moveWeek(0); if(k==="wplannext") return gotoWeek(1);
+    if(k==="wprev") return moveWeek(-1); if(k==="wnext") return moveWeek(1); if(k==="wnow") return moveWeek(0); if(k==="wplannext") return gotoWeek(1); if(k==="wmove") return openMoveWeek();
     if(k==="regen"){ const n=genFor(S.week); S.week.gen=true; saveWeek(); render(); toast(n?n+" rotina(s) adicionada(s)":"As rotinas já estão todas nesta semana"); return; }
     if(k==="ics"){ exportICS(); return; }
     if(k==="addrole") return openRole(null);
