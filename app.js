@@ -335,24 +335,26 @@ function renderWeek(){
   const hrs=m=>(m/60).toFixed(1).replace(".",",")+"h";
   const pct=m=>st.mins?(m/st.mins*100):0;
   const pend=st.metas-st.sched;
-  h+='<section class="panel"><div class="panel-head"><h2>Pedras grandes da semana</h2><span class="small muted">De 1 a 3 por papel. Elas entram na agenda primeiro e o resto se acomoda em volta.</span></div>'+
+  let rocks='';
+  rocks+='<section class="panel"><div class="panel-head"><h2>Pedras grandes da semana</h2><span class="small muted">De 1 a 3 por papel. Elas entram na agenda primeiro e o resto se acomoda em volta.</span></div>'+
    '<div class="jar"><div class="jarbar" role="img" aria-label="Divisão do tempo planejado"><i class="r" style="width:'+pct(st.rockM)+'%"></i><i class="o" style="width:'+pct(st.rotM)+'%"></i><i class="s" style="width:'+pct(st.sandM)+'%"></i></div><div class="jarleg"><span><i style="background:var(--fg)"></i>Pedras grandes '+hrs(st.rockM)+'</span><span><i style="background:var(--accent)"></i>Rotinas '+hrs(st.rotM)+'</span><span><i style="background:var(--faint);opacity:.5"></i>Pedrinhas e areia '+hrs(st.sandM)+'</span></div></div>'+
    (pend>0&&ymd(days[6])>=today?'<div class="banner" style="margin-bottom:12px"><span><b>'+pend+(pend>1?" pedras grandes ainda fora":" pedra grande ainda fora")+' da agenda.</b> Toque em "Agendar" e reserve um bloco, de preferência pela manhã. Se ficarem para depois, as tarefas pequenas ocupam o espaço.</span></div>':"")+
    '<div class="roles-grid">';
   (S.plan.roles||[]).forEach(r=>{
     const ms=S.week.metas.filter(m=>m.roleId===r.id);
     const ann=yearGoals.filter(g=>g.roleId===r.id&&g.period===String(S.monday.getFullYear())||g.roleId===r.id&&g.period===String(addDays(S.monday,6).getFullYear()));
-    h+='<div class="rolebox" style="--rc:'+rc(r.id)+'"><h3><span>'+esc(r.name)+'</span><span class="small faint mono">'+ms.filter(m=>m.done).length+'/'+ms.length+'</span></h3>';
-    if(ann.length) h+='<div class="annual">Ano: '+ann.map(g=>esc(g.title)).join(" · ")+'</div>';
+    rocks+='<div class="rolebox" style="--rc:'+rc(r.id)+'"><h3><span>'+esc(r.name)+'</span><span class="small faint mono">'+ms.filter(m=>m.done).length+'/'+ms.length+'</span></h3>';
+    if(ann.length) rocks+='<div class="annual">Ano: '+ann.map(g=>esc(g.title)).join(" · ")+'</div>';
     ms.forEach(m=>{ const bl=S.week.tasks.filter(t=>t.metaId===m.id).sort((a,b)=>(a.date+(a.time||"99"))<(b.date+(b.time||"99"))?-1:1);
-      h+='<div class="rock"><label class="chk'+(m.done?" done":"")+'"><input type="checkbox" data-meta="'+m.id+'"'+(m.done?" checked":"")+'><span>'+esc(m.title)+'</span></label><button class="icon-btn" data-delmeta="'+m.id+'" aria-label="Remover pedra grande">'+ICON.x+'</button><div class="rock-s">'+
+      rocks+='<div class="rock"><label class="chk'+(m.done?" done":"")+'"><input type="checkbox" data-meta="'+m.id+'"'+(m.done?" checked":"")+'><span>'+esc(m.title)+'</span></label><button class="icon-btn" data-delmeta="'+m.id+'" aria-label="Remover pedra grande">'+ICON.x+'</button><div class="rock-s">'+
        (bl.length?'<span class="pill q2">'+bl.map(t=>DOW[(parse(t.date).getDay()+6)%7]+(t.time?" "+esc(t.time):"")).join(", ")+'</span>':(m.done?"":'<span class="pill warn">Fora da agenda</span>'))+
        (m.done?"":'<button class="btn sm ghost" data-schedule="'+m.id+'">'+(bl.length?"+ Bloco":"Agendar")+'</button>')+
        '</div></div>'; });
-    h+='<form class="addline" data-addmeta="'+r.id+'"><input id="am-'+r.id+'" placeholder="Nova meta da semana"><button class="btn sm" type="submit">+</button></form></div>';
+    rocks+='<form class="addline" data-addmeta="'+r.id+'"><input id="am-'+r.id+'" placeholder="Nova meta da semana"><button class="btn sm" type="submit">+</button></form></div>';
   });
-  h+='</div></section>';
+  rocks+='</div></section>';
   // grade
+  h+='<div class="dayshead"><span class="eyebrow">Os sete dias</span><span class="small muted">Toque em "+ Tarefa" no dia para ir montando a semana.</span></div>';
   h+='<div class="daytabs">'+days.map((d,i)=>{const ds=ymd(d);return '<button data-sel="'+ds+'" aria-pressed="'+(ds===S.selDay)+'" class="'+(ds===today?"today":"")+'">'+DOW[i]+'<b>'+d.getDate()+'</b></button>'}).join("")+'</div>';
   const freeG=freeGEvents();
   h+='<div class="weekscroll"><div class="week">';
@@ -383,6 +385,7 @@ function renderWeek(){
     h+='<button class="addtask" data-newtask="'+ds+'">+ Tarefa</button></div>';
   });
   h+='</div></div>';
+  h+=rocks;
   // revisão
   const byRole=(S.plan.roles||[]).map(r=>{const ts=S.week.tasks.filter(t=>t.roleId===r.id);return {r,mins:ts.reduce((a,t)=>a+(+t.dur||0),0),done:ts.filter(t=>t.done).length,n:ts.length}});
   const maxM=Math.max(60,...byRole.map(x=>x.mins));
