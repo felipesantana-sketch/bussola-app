@@ -213,6 +213,8 @@ main{min-width:0;padding-block:24px 96px;padding-left:max(16px,env(safe-area-ins
 textarea.notes{width:100%;min-height:110px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;resize:vertical}
 .dayshead{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:2px 0 6px}
 .daysmode{display:none;margin-left:auto}
+.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:0 8px 30px rgba(0,0,0,.18);font-size:13px;color:var(--fg)}
+@media (max-width:760px){.updbar{bottom:calc(74px + env(safe-area-inset-bottom,0px))}}
 .daytabs{display:none}
 
 @media (max-width:900px){

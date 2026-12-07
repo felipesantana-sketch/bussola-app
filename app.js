@@ -23,7 +23,7 @@ const GENERIC_ROLES=["Profissional","Família","Saúde","Espiritual"];
 function roleUsed(id){ return (S.plan.goals||[]).some(g=>g.roleId===id)||(S.plan.recorrentes||[]).some(r=>r.roleId===id)||(S.week?.metas||[]).some(m=>m.roleId===id)||(S.week?.tasks||[]).some(t=>t.roleId===id); }
 const QL={1:"Urgente e importante",2:"Importante, não urgente",3:"Urgente, não importante",4:"Nem urgente nem importante"};
 const TODAY=()=>ymd(new Date());
-const APP_VER="v9";  // igual ao CACHE do sw.js, para dar para conferir qual versao esta aberta
+const APP_VER="v10";  // igual ao CACHE do sw.js, para dar para conferir qual versao esta aberta
 const STANDALONE=!(window.claude&&window.claude.use);
 const GCFG=()=>window.BUSSOLA_CONFIG||{};
 const lsGet=k=>{try{return localStorage.getItem("bussola:"+k)}catch(e){return null}};
@@ -770,6 +770,28 @@ function applyRemote(remote){
   }catch(e){}
   subscribePlan(); subscribeWeek();
 }
+/* O app e um PWA: os arquivos ficam guardados no aparelho. Para nao depender de
+   o usuario adivinhar que ha versao nova, o app pergunta ao servidor (version.json,
+   que nao e guardado em cache) e avisa numa faixa quando a versao mudou. */
+async function doUpdate(){
+  try{ if(navigator.serviceWorker){ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
+  try{ if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+  location.replace(location.pathname+"?atualizar="+Date.now());
+}
+function showUpdateBar(v){
+  if(document.getElementById("updbar")) return;
+  const d=document.createElement("div"); d.id="updbar"; d.className="updbar";
+  d.innerHTML='<span>Nova versão da Bússola ('+esc(v)+'). A sua é a '+APP_VER+'.</span>';
+  const b=document.createElement("button"); b.className="btn sm primary"; b.type="button"; b.textContent="Atualizar agora";
+  b.onclick=()=>{ b.disabled=true; b.textContent="Atualizando…"; doUpdate(); };
+  d.appendChild(b); document.body.appendChild(d);
+}
+async function checkUpdate(){
+  if(!STANDALONE) return;
+  try{ const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
+    const j=await r.json(); if(j&&j.v&&j.v!==APP_VER) showUpdateBar(j.v);
+  }catch(e){}
+}
 function markLocalChange(){ lsSet("_ts",String(Date.now())); schedulePush(); if(!G.calWriting) scheduleCal(); }
 async function driveFind(){
   const r=await gFetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,modifiedTime)&q="+encodeURIComponent("name='bussola.json'"));
@@ -887,6 +909,8 @@ function setupStandalone(){
   gLoad();
   window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); S.installEvt=e; if(S.view==="ajustes") render(); });
   if("serviceWorker" in navigator&&location.protocol!=="file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+  checkUpdate();
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
 }
 function renderSettings(){
   const cfg=GCFG(), hasKey=!!lsGet("_apikey");
@@ -932,11 +956,7 @@ V.addEventListener("click",e=>{
     if(k==="g-out"){ try{ google.accounts.oauth2.revoke(G.token,()=>{}); }catch(e){} G.token=null; S.gevents=[]; lsDel("_google"); render(); toast("Google desconectado"); return; }
     if(k==="key-del"){ lsDel("_apikey"); S.sample=null; render(); toast("Chave removida"); return; }
     if(k==="install"){ if(S.installEvt){ S.installEvt.prompt(); S.installEvt=null; } return; }
-    if(k==="app-update"){ a.disabled=true; $("#updwrap").innerHTML='<span class="small muted">Buscando a versão nova…</span>';
-      (async()=>{ try{ if(navigator.serviceWorker){ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
-        try{ if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k2=>caches.delete(k2))); } }catch(e){}
-        location.replace(location.pathname+"?atualizar="+Date.now()); })();
-      return; }
+    if(k==="app-update"){ a.disabled=true; $("#updwrap").innerHTML='<span class="small muted">Buscando a versão nova…</span>'; doUpdate(); return; }
     if(k==="backup"){ if(S.downloads) S.downloads.save({filename:"bussola-backup-"+TODAY()+".json",data:new Blob([JSON.stringify(snapshotLocal())],{type:"application/json"})}).catch(()=>{}); return; }
   }
   const b=e.target.closest("button,[data-task],[data-gev]"); if(!b) return;
